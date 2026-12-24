@@ -1,0 +1,4 @@
+disabled = [
+  # Grouping settings by topic (services.a, then services.b elsewhere) reads better.
+  "repeated_keys",
+]

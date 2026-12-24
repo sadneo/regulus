@@ -1,0 +1,24 @@
+diff --git a/src/widgets/tabs.rs b/src/widgets/tabs.rs
+--- a/src/widgets/tabs.rs
++++ b/src/widgets/tabs.rs
+@@ -272,6 +272,12 @@ impl TabsWidget {
+                 _name => tab.name.as_str(),
+             };
+
++            let is_default_name = tab_name.is_empty() || tab_name.starts_with("Tab #");
++
++            if content.contains("{name_separator}") {
++                content = content.replace("{name_separator}", if is_default_name { "" } else { ":" });
++            }
++
+             if content.contains("{name}") {
+-                content = content.replace("{name}", tab_name);
++                content = content.replace("{name}", if is_default_name { "" } else { tab_name });
+             }
+
+@@ -282,6 +288,7 @@ impl TabsWidget {
+                     false => tab.position + 1,
+                 };
++                let index = if index == 10 { 0 } else { index };
+                 content = content.replace("{index}", index.to_string().as_str());
+             }

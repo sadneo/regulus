@@ -1,0 +1,199 @@
+include light.conf
+
+### Output configuration
+include "$(cat /etc/hostname).conf"
+default_dim_inactive 0.05
+# swayfx 0.6.1 aborts in close_anim_complete_callback -> view_remove_saved_buffer
+# while closing a window (2026-12-16: twice, once during a Zoom screen share).
+animation_duration_ms 0
+
+### Input configuration
+input "type:keyboard" {
+    xkb_options caps:escape_shifted_capslock,lv3:ralt_switch
+}
+input "type:pointer" {
+    accel_profile "flat"
+    pointer_accel -0.2
+}
+input "type:touchpad" {
+    dwt enabled
+}
+
+### Vital Programs
+# mako, fcitx5, bt-agent, kanshi and nm-applet are user services
+# (/etc/nixos/src/home/features/sway.nix); moonshine is a NixOS service.
+# remote-mode only exists on Babel; elsewhere the check fails and idle locking proceeds.
+exec swayidle -w \
+  timeout 480 'systemctl --user -q is-active remote-mode || swaylock -f' \
+  timeout 600 'systemctl --user -q is-active remote-mode || systemctl suspend' \
+  before-sleep 'swaylock -f'
+
+### Custom Keybinds
+set $mod Mod4
+set $term foot
+
+default_border pixel 1
+default_floating_border pixel 1
+floating_modifier $mod normal
+hide_edge_borders smart
+font pango: Aporetic Serif Mono 9
+
+# Custom keybinds
+bindsym $mod+d exec fuzzel
+bindsym $mod+Shift+d exec vellum toggle
+bindsym $mod+Shift+s exec grim -g "$(slurp)" - | wl-copy -t image/png
+bindsym Print exec grim -o $(swaymsg -t get_outputs | jq -r '.[] | select(.focused) | .name') - | wl-copy
+bindsym $mod+Shift+x exec "swaylock"
+bindsym $mod+Control+Shift+x exec "systemd-inhibit --what=sleep --why='Screen locked' swaylock"
+bindsym $mod+Shift+r exec ~/.config/sway/scripts/sleep.sh
+bindsym $mod+Shift+t exec "systemctl hibernate"
+bindsym $mod+Shift+i exec ~/.config/sway/scripts/toggle-idle-inhibit.sh
+bindsym --no-repeat $mod+Shift+v exec dev-clipboard-paste
+bindsym $mod+i bar mode toggle
+
+bindsym $mod+Shift+p exec grim -g "$(slurp -p)" -t ppm - | magick - -format '%[pixel:p{0,0}]' txt:- | tail -n 1 | cut -d ' ' -f 4 | wl-copy
+bindsym $mod+o exec ~/.config/sway/scripts/monitor-swap.sh
+
+# Multimedia keys
+bindsym XF86AudioRaiseVolume exec "wpctl set-volume @DEFAULT_SINK@ 2%+"
+bindsym XF86AudioLowerVolume exec "wpctl set-volume @DEFAULT_SINK@ 2%-"
+bindsym Mod5+XF86AudioRaiseVolume exec "wpctl set-volume @DEFAULT_SINK@ 2%+"
+bindsym Mod5+XF86AudioLowerVolume exec "wpctl set-volume @DEFAULT_SINK@ 2%-"
+bindsym XF86AudioMute exec "wpctl set-mute @DEFAULT_SINK@ toggle"
+bindsym XF86AudioMicMute exec "wpctl set-mute @DEFAULT_SOURCE@ toggle"
+bindsym Mod5+XF86MonBrightnessUp exec "brightnessctl set 5%+"
+bindsym Mod5+XF86MonBrightnessDown exec "brightnessctl set 5%-"
+bindsym XF86MonBrightnessUp exec "brightnessctl set 5%+"
+bindsym XF86MonBrightnessDown exec "brightnessctl set 5%-"
+bindsym XF86AudioPlay exec "playerctl play-pause"
+bindsym XF86AudioPause exec "playerctl pause"
+bindsym XF86Tools exec "playerctl play-pause"
+
+bindsym $mod+Return exec $term
+bindsym $mod+Shift+q kill
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+e exit
+
+### Core Keybinds
+set $left h
+set $down j
+set $up k
+set $right l
+
+# Moving focus
+bindsym $mod+$left focus left
+bindsym $mod+$down focus down
+bindsym $mod+$up focus up
+bindsym $mod+$right focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+# Move the focused window
+bindsym $mod+Shift+$left move left
+bindsym $mod+Shift+$down move down
+bindsym $mod+Shift+$up move up
+bindsym $mod+Shift+$right move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Moving output focus
+bindsym $mod+Control+Left focus output left
+bindsym $mod+Control+Down focus output down
+bindsym $mod+Control+Up focus output up
+bindsym $mod+Control+Right focus output right
+bindsym $mod+Control+$left focus output left
+bindsym $mod+Control+$down focus output down
+bindsym $mod+Control+$up focus output up
+bindsym $mod+Control+$right focus output right
+
+# Moving window output
+bindsym $mod+Control+Shift+Left move workspace to output left
+bindsym $mod+Control+Shift+Down move workspace to output down
+bindsym $mod+Control+Shift+Up move workspace to output up
+bindsym $mod+Control+Shift+Right move workspace to output right
+bindsym $mod+Control+Shift+$left move workspace to output left
+bindsym $mod+Control+Shift+$down move workspace to output down
+bindsym $mod+Control+Shift+$up move workspace to output up
+bindsym $mod+Control+Shift+$right move workspace to output right
+
+
+# Workspaces:
+# Switch to workspace
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+# Move focused container to workspace
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+# Rename workspace
+bindsym $mod+Control+Shift+1 rename workspace to 1
+bindsym $mod+Control+Shift+2 rename workspace to 2
+bindsym $mod+Control+Shift+3 rename workspace to 3
+bindsym $mod+Control+Shift+4 rename workspace to 4
+bindsym $mod+Control+Shift+5 rename workspace to 5
+bindsym $mod+Control+Shift+6 rename workspace to 6
+bindsym $mod+Control+Shift+7 rename workspace to 7
+bindsym $mod+Control+Shift+8 rename workspace to 8
+bindsym $mod+Control+Shift+9 rename workspace to 9
+bindsym $mod+Control+Shift+0 rename workspace to 10
+
+# Layout:
+bindsym $mod+b splith
+bindsym $mod+v splitv
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+
+bindsym $mod+f fullscreen
+bindsym $mod+a focus parent
+bindsym $mod+e layout toggle split
+
+bindsym $mod+space focus mode_toggle
+bindsym $mod+Shift+space floating toggle
+
+# Resizing containers:
+bindsym $mod+r mode "resize"
+mode "resize" {
+    bindsym $left resize shrink width 10px
+    bindsym $down resize grow height 10px
+    bindsym $up resize shrink height 10px
+    bindsym $right resize grow width 10px
+
+    bindsym Left resize shrink width 10px
+    bindsym Down resize grow height 10px
+    bindsym Up resize shrink height 10px
+    bindsym Right resize grow width 10px
+
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+
+bindsym $mod+Escape mode "passthrough"
+mode "passthrough" {
+    bindsym $mod+Escape mode "default"
+
+    # Using scratchpad to show windows during VNC usage
+    bindsym $mod+Shift+minus move scratchpad
+    bindsym $mod+minus scratchpad show
+}
+
+include /etc/sway/config.d/*
+include $HOME/.config/sway/config.d/*

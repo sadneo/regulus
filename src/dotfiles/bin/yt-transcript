@@ -1,0 +1,134 @@
+#!/usr/bin/env sh
+# yt-dlp and jq come from home/packages.nix (yt-dlp tracks nixpkgs-unstable).
+
+set -eu
+
+if [ "$#" -lt 1 ]; then
+    echo "usage: $0 <youtube-url> [output-dir]"
+    exit 1
+fi
+
+url="$1"
+outdir="${2:-transcripts}"
+
+mkdir -p "$outdir"
+
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+
+echo "Fetching video metadata..."
+
+# Extract once; the subtitle download below reuses this instead of hitting
+# the watch page again.
+yt-dlp --skip-download --dump-single-json "$url" > "$tmpdir/info.json"
+
+title="$(jq -r '.title' "$tmpdir/info.json")"
+channel="$(jq -r '.channel // .uploader // "Unknown"' "$tmpdir/info.json")"
+video_url="$(jq -r '.webpage_url' "$tmpdir/info.json")"
+
+# Pick exactly one track: manual English subs, else the original-language
+# auto captions (en-orig), else any English auto captions.
+lang="$(jq -r '
+    [(.subtitles // {}) | keys[] | select(test("^en($|-)"))][0]
+    // (if (.automatic_captions // {})["en-orig"] then "en-orig" else null end)
+    // [(.automatic_captions // {}) | keys[] | select(test("^en($|-)"))][0]
+    // empty
+' "$tmpdir/info.json")"
+
+if [ -z "$lang" ]; then
+    echo "error: no English subtitles found"
+    exit 1
+fi
+
+# Make filename filesystem-safe
+filename="$(
+    printf '%s' "$title" |
+    sed 's/: / - /g' |
+    tr '/:' '__' |
+    tr -cd '[:alnum:] _.-' |
+    sed 's/[[:space:]][[:space:]]*/ /g'
+)"
+
+echo "Downloading subtitles ($lang)..."
+
+# YouTube answers subtitle requests with 429 when rate limiting; back off
+# and retry rather than failing outright.
+subtitle=""
+for delay in 0 15 60; do
+    if [ "$delay" -gt 0 ]; then
+        echo "Rate limited; retrying in ${delay}s..."
+        sleep "$delay"
+    fi
+
+    yt-dlp \
+        --load-info-json "$tmpdir/info.json" \
+        --skip-download \
+        --write-subs \
+        --write-auto-subs \
+        --sub-langs "$lang" \
+        --sub-format json3 \
+        -o "$tmpdir/subtitle.%(ext)s" ||
+        true
+
+    subtitle="$(find "$tmpdir" -type f -name 'subtitle.*.json3' | head -n 1)"
+    [ -n "$subtitle" ] && break
+done
+
+if [ -z "$subtitle" ]; then
+    echo "error: subtitle download failed"
+    exit 1
+fi
+
+output="$outdir/$filename.md"
+
+{
+    printf '# %s\n\n' "$title"
+    printf 'Channel: %s\n' "$channel"
+    printf 'URL: %s\n\n' "$video_url"
+    printf '## Transcript\n\n'
+
+    jq -r '
+        .events[]
+        | select(.segs != null)
+        | {
+            time: ((.tStartMs // 0) / 1000 | floor),
+            text: (
+                [.segs[].utf8]
+                | join("")
+                | gsub("\n"; " ")
+                | gsub("[[:space:]]+"; " ")
+                | gsub("^ | $"; "")
+            )
+        }
+        | select(.text != "")
+        | "[\(.time)] \(.text)"
+    ' "$subtitle" |
+    awk '
+        function timestamp(sec) {
+            h = int(sec / 3600)
+            m = int((sec % 3600) / 60)
+            s = sec % 60
+
+            if (h > 0)
+                return sprintf("%02d:%02d:%02d", h, m, s)
+            else
+                return sprintf("%02d:%02d", m, s)
+        }
+
+        {
+            match($0, /^\[([0-9]+)\] (.*)$/, parts)
+
+            sec = parts[1]
+            text = parts[2]
+
+            # YouTube auto-captions can emit consecutive duplicates
+            if (text == previous)
+                next
+
+            print "[" timestamp(sec) "] " text
+            previous = text
+        }
+    '
+} > "$output"
+
+echo "Wrote: $output"

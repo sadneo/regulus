@@ -1,0 +1,17 @@
+[user]
+	name = sadneo
+	email = 70412323+sadneo@users.noreply.github.com
+[init]
+	defaultBranch = main
+[credential]
+	helper = libsecret
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+[advice]
+	addIgnoredFile = false
+[core]
+	autocrlf = input
